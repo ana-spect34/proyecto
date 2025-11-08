@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sumas de Riemann</title>
+<style>
+  /* ======== ESTILOS GENERALES ======== */
+  body {
+    margin: 0;
+    font-family: "Segoe UI", sans-serif;
+    background: #7a7a7a; /* gris medio elegante */
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+
+  header {
+    background: linear-gradient(90deg, #5a5a5a, #6b3fa0);
+    text-align: center;
+    padding: 15px 0;
+    font-size: 1.8em;
+    font-weight: 600;
+    color: #fff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+    position: fixed;
+    top: 0;
+    width: 100%;
+    z-index: 10;
+  }
+
+  main {
+    display: flex;
+    flex: 1;
+    margin-top: 70px;
+  }
+
+  /* ======== PANEL IZQUIERDO ======== */
+  .panel {
+    width: 300px;
+    background: #686868;
+    padding: 25px;
+    box-sizing: border-box;
+    box-shadow: 3px 0 8px rgba(107, 63, 160, 0.3);
+    border-right: 2px solid rgba(153, 102, 255, 0.4);
+  }
+
+  .panel h2 {
+    text-align: center;
+    font-size: 1.3em;
+    margin-bottom: 20px;
+    color: #e3d1ff;
+  }
+
+  label {
+    display: block;
+    margin-bottom: 5px;
+    font-weight: 500;
+  }
+
+  input {
+    width: 100%;
+    padding: 8px;
+    margin-bottom: 15px;
+    border: none;
+    border-radius: 6px;
+    background: #e8e8e8;
+    color: #333;
+    font-size: 1em;
+  }
+
+  button {
+    width: 100%;
+    padding: 10px;
+    font-size: 1.1em;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(90deg, #4b0082, #000);
+    color: white;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 0 8px rgba(107, 63, 160, 0.6);
+  }
+
+  button:hover {
+    box-shadow: 0 0 20px rgba(153, 102, 255, 0.9);
+    transform: translateY(-2px);
+  }
+
+  .resultado-box {
+    margin-top: 14px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+    padding: 10px;
+    border-radius: 8px;
+    text-align: center;
+    color: #f3e8ff;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    border: 1px solid rgba(153,102,255,0.12);
+    box-shadow: inset 0 0 10px rgba(107,63,160,0.05);
+  }
+
+  /* ======== CAJA DE ADVERTENCIA ======== */
+  .warning-box {
+    margin-top: 12px;
+    background: rgba(255, 200, 200, 0.95);
+    color: #3b0b0b;
+    padding: 10px;
+    border-radius: 8px;
+    font-weight: 600;
+    display: none; /* Se muestra solo si hay advertencia */
+    border: 1px solid rgba(200,80,80,0.9);
+    font-size: 0.9rem;
+  }
+
+  .warning-list {
+    margin-top: 8px;
+    font-weight: 500;
+    font-size: 0.85rem;
+    color: #2b0b0b;
+  }
+
+  .canvas-container {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  canvas {
+    background: #f7f7f7; /* gris claro suave para el canvas */
+    border-radius: 12px;
+    box-shadow: 0 0 25px rgba(0, 0, 0, 0.3);
+  }
+</style>
+</head>
+<body>
+  <header>Sumas de Riemann</header>
+  <main>
+    <div class="panel">
+      <h2>Parámetros</h2>
+
+      <!-- Entradas de datos -->
+      <label>Función f(x):</label>
+      <input id="funcion" value="Math.exp(x/2)" />
+
+      <label>Límite inferior (a):</label>
+      <input id="a" type="number" value="0" />
+
+      <label>Límite superior (b):</label>
+      <input id="b" type="number" value="4" />
+
+      <label>Particiones (n):</label>
+      <input id="n" type="number" value="10" />
+
+      <button id="btnGraficar">Calcular y Graficar</button>
+
+      <!-- Resultado del área -->
+      <div class="resultado-box" id="resultadoArea">Área: —</div>
+
+      <!-- Caja de advertencia -->
+      <div class="warning-box" id="warningBox">
+        <div id="warningText"></div>
+        <div class="warning-list" id="warningList"></div>
+      </div>
+    </div>
+
+    <!-- Zona de gráfica -->
+    <div class="canvas-container">
+      <canvas id="grafica" width="700" height="400"></canvas>
+    </div>
+  </main>
+
+<script>
+document.getElementById('btnGraficar').addEventListener('click', graficar);
+
+/* === Función segura para interpretar f(x) ===
+   Permite usar expresiones como sin(x), cos(x), log(x), etc.
+   sin usar eval() directamente sobre texto inseguro.
+*/
+function safeEvalFunc(funcStr) {
+  let s = String(funcStr).replace(/\^/g, '**');
+  const names = ['sin','cos','tan','asin','acos','atan','exp','log','sqrt','abs','pow','floor','ceil','min','max'];
+  for (const n of names) s = s.replace(new RegExp('\\b'+n+'\\b','g'), 'Math.'+n);
+  try {
+    return new Function('x', 'return ('+s+');');
+  } catch {
+    return function(){ return NaN; };
+  }
+}
+
+/* === FUNCIÓN PRINCIPAL === */
+function graficar() {
+  const canvas = document.getElementById("grafica");
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const fInput = document.getElementById("funcion").value;
+  const a = parseFloat(document.getElementById("a").value);
+  const b = parseFloat(document.getElementById("b").value);
+  const n = Math.max(1, Math.floor(parseInt(document.getElementById("n").value) || 10));
+  const f = safeEvalFunc(fInput);
+
+  // Variables necesarias
+  const dx = (b - a) / n;
+  let suma = 0;
+  const puntos = [];
+  const negativos = []; // Guarda puntos donde f(x) < 0
+
+  // Cálculo de sumas y puntos
+  for (let i = 0; i <= n; i++) {
+    const x = a + i * dx;
+    const y = Number(f(x));
+    puntos.push({ x, y });
+    if (i < n) {
+      const yi = Number(f(x)); // muestra izquierda
+      if (isFinite(yi) && yi < 0) negativos.push({ x: x, y: yi });
+      suma += (isFinite(yi) ? yi : 0) * dx;
+    }
+  }
+
+  // Mostrar área aproximada
+  document.getElementById("resultadoArea").textContent = "Área ≈ " + (Math.round(suma*1e6)/1e6).toFixed(6);
+
+  /* === ADVERTENCIA DE ÁREA NEGATIVA ===
+     Si el resultado de la suma de Riemann es negativo,
+     se interpreta que la función está por debajo del eje x.
+     En geometría, las áreas no deben ser negativas, por lo tanto
+     se muestra un aviso explicando la causa y los puntos donde ocurre.
+  */
+  const warningBox = document.getElementById('warningBox');
+  const warningText = document.getElementById('warningText');
+  const warningList = document.getElementById('warningList');
+
+  if (suma < 0) {
+    warningBox.style.display = 'block';
+    warningText.textContent = "Aviso: el área calculada es NEGATIVA. " +
+      "Las áreas se interpretan como magnitudes no negativas; un resultado negativo indica que la función está mayormente por debajo del eje x en este intervalo.";
+
+    // Mostrar ejemplos concretos donde f(x_i) < 0
+    if (negativos.length > 0) {
+      let listTxt = "Ejemplos de puntos (xᵢ) con f(xᵢ) < 0 usados en la suma (muestras por la izquierda): ";
+      const ejemplo = negativos.slice(0, 6).map(p => `${p.x.toFixed(3)} (f=${p.y.toFixed(3)})`);
+      listTxt += ejemplo.join(", ");
+      if (negativos.length > 6) listTxt += `, ... (+${negativos.length - 6} más)`;
+      warningList.textContent = listTxt;
+    } else {
+      warningList.textContent = "No se detectaron valores individuales (posible overflow ó valores no finitos). Revisa la función.";
+    }
+  } else {
+    // Si no hay advertencia, ocultarla
+    warningBox.style.display = 'none';
+    warningText.textContent = '';
+    warningList.textContent = '';
+  }
+
+  /* === GRÁFICA === */
+  const yVals = puntos.map(p=>p.y).filter(v=>isFinite(v));
+  let maxY = Math.max(...yVals, 0);
+  let minY = Math.min(...yVals, 0);
+  if (!isFinite(maxY)) maxY = 1;
+  if (!isFinite(minY)) minY = 0;
+  if (maxY === minY) { maxY += 1; minY -= 1; }
+
+  // Márgenes y escalas
+  const marginLeft = 55;
+  const margin = 40;
+  const graphX = marginLeft;
+  const graphW = canvas.width - graphX - margin;
+  const graphH = canvas.height - margin*2;
+  const escalaX = graphW / (b - a);
+  const escalaY = graphH / (maxY - minY);
+  const convX = x => graphX + (x - a) * escalaX;
+  const convY = y => canvas.height - margin - (y - minY) * escalaY;
+
+  // Fondo y grid
+  ctx.fillStyle = "#f7f7f7";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle = "rgba(0,0,0,0.06)";
+  for (let i=0;i<=5;i++){
+    const yy = margin + i*(graphH/5);
+    ctx.beginPath();
+    ctx.moveTo(graphX, yy);
+    ctx.lineTo(graphX+graphW, yy);
+    ctx.stroke();
+  }
+
+  // Ejes y etiquetas
+  ctx.fillStyle = "#333";
+  ctx.font = "12px Segoe UI";
+  ctx.textAlign = "right";
+  ctx.fillText(maxY.toFixed(2), graphX - 8, convY(maxY)+4);
+  if (minY <= 0 && maxY >= 0) ctx.fillText("0.00", graphX - 8, convY(0)+4);
+  ctx.fillText(minY.toFixed(2), graphX - 8, convY(minY)+4);
+
+  // Etiquetas X
+  ctx.textAlign = "center";
+  const maxLabels = 8;
+  const stepLabels = Math.max(1, Math.ceil(n / maxLabels));
+  for (let i=0;i<=n;i++){
+    const x = a + i*dx;
+    const px = convX(x);
+    ctx.strokeStyle = "rgba(0,0,0,0.12)";
+    ctx.beginPath();
+    ctx.moveTo(px, convY(minY)-6);
+    ctx.lineTo(px, convY(minY)+6);
+    ctx.stroke();
+    if (i % stepLabels === 0 || i===0 || i===n){
+      ctx.fillText(Number(x.toFixed(2)), px, canvas.height - margin + 16);
+    }
+  }
+
+  // Barras y valores de f(x_i)
+  for (let i=0;i<n;i++){
+    const x0 = a + i*dx;
+    const x1 = x0 + dx;
+    const y = puntos[i].y;
+    const px0 = convX(x0);
+    const px1 = convX(x1);
+    const py0 = convY(y);
+    const pyBase = convY(0);
+
+    const grad = ctx.createLinearGradient(px0, pyBase, px0, py0);
+    grad.addColorStop(0, "rgba(153, 102, 255, 0.22)");
+    grad.addColorStop(1, "rgba(107, 63, 160, 0.42)");
+    ctx.fillStyle = grad;
+    ctx.strokeStyle = "rgba(90,50,130,0.6)";
+    const barH = pyBase - py0;
+    ctx.fillRect(px0 + 1, py0, (px1 - px0) - 2, barH);
+    ctx.strokeRect(px0 + 1, py0, (px1 - px0) - 2, barH);
+
+    // Texto sobre cada barra
+    const val = puntos[i].y;
+    if (isFinite(val)) {
+      ctx.fillStyle = "#2b2b2b";
+      ctx.font = "11px Segoe UI";
+      ctx.textAlign = "center";
+      ctx.fillText(Number(val.toFixed(2)), px0 + (px1 - px0)/2, py0 - 6);
+    }
+  }
+
+  // Curva f(x)
+  ctx.beginPath();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#7f39fb";
+  ctx.shadowBlur = 12;
+  ctx.shadowColor = "#d9b3ff";
+
+  const samples = Math.max(200, Math.floor(graphW));
+  let started = false;
+  for (let i=0;i<=samples;i++){
+    const xx = a + (b - a) * (i / samples);
+    let yy = Number(f(xx));
+    if (!isFinite(yy)) { started = false; continue; }
+    const px = convX(xx);
+    const py = convY(yy);
+    if (!started){ ctx.moveTo(px, py); started = true; }
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Marco visual del gráfico
+  ctx.strokeStyle = "rgba(0,0,0,0.1)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(graphX-0.5, margin-0.5, graphW+1, graphH+1);
+}
+</script>
+</body>
+</html>
